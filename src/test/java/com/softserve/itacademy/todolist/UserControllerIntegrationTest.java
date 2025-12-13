@@ -20,6 +20,9 @@ import javax.transaction.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -127,4 +130,48 @@ class UserControllerIntegrationTest {
                         .content(json))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @WithUserDetails(
+            value = "user@mail.com",
+            userDetailsServiceBeanName = "userServiceImpl",
+            setupBefore = TestExecutionEvent.TEST_EXECUTION
+    )
+    void patchUser_asOwner_shouldUpdateFirstName() throws Exception {
+
+        String json = """
+        {
+          "firstName": "JohnPatched"
+        }
+        """;
+
+        mockMvc.perform(patch("/api/users/" + userId)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithUserDetails(
+            value = "user@mail.com",
+            userDetailsServiceBeanName = "userServiceImpl",
+            setupBefore = TestExecutionEvent.TEST_EXECUTION
+    )
+    void patchUser_asUserOtherId_shouldBeForbidden() throws Exception {
+
+        String json = """
+        {
+          "firstName": "Hacker"
+        }
+        """;
+
+        mockMvc.perform(patch("/api/users/" + adminId)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isForbidden());
+    }
+
+
 }

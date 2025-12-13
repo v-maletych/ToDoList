@@ -49,7 +49,7 @@ public class UserController {
         return new UserResponse(user);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("permitAll()")
     @PostMapping
     public UserResponse create(@Valid @RequestBody UserRequest userRequest) {
         log.info("Request to create new user with email: {}", userRequest.getEmail());

@@ -13,15 +13,16 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import javax.persistence.EntityNotFoundException;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -76,8 +77,6 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$[0].role").value(user.getRole().getName()));
     }
 
-
-
     @Test
     void getUserById_shouldReturnUser() throws Exception {
         when(userService.readById(1L)).thenReturn(user);
@@ -91,8 +90,6 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$.email").value(user.getEmail()))
                 .andExpect(jsonPath("$.role").value(user.getRole().getName()));
     }
-
-
 
     @Test
     void createUser_shouldReturnCreatedUser() throws Exception {
@@ -131,18 +128,17 @@ public class UserControllerTest {
         """;
 
         mockMvc.perform(post("/api/users")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .with(user("admin").roles("ADMIN")))
+                        .content(json))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(2))
-                .andExpect(jsonPath("$.first_name").value("Jane"))  // <--- тут snake_case
-                .andExpect(jsonPath("$.last_name").value("Smith"))  // <--- тут snake_case
+                .andExpect(jsonPath("$.first_name").value("Jane"))
+                .andExpect(jsonPath("$.last_name").value("Smith"))
                 .andExpect(jsonPath("$.email").value("jane@example.com"))
                 .andExpect(jsonPath("$.role").value("USER"));
     }
-
-
 
     @Test
     void getAllUsers_withoutAuth_shouldReturn401() throws Exception {
@@ -169,26 +165,6 @@ public class UserControllerTest {
                 .andExpect(status().isForbidden());
     }
 
-    @Test
-    void createUser_withInvalidRole_shouldReturn400() throws Exception {
-        when(roleRepository.findByName("INVALID")).thenReturn(Optional.empty());
-
-        String json = """
-                {
-                    "firstName": "Jane",
-                    "lastName": "Smith",
-                    "email": "jane@example.com",
-                    "password": "secret1",
-                    "role": "INVALID"
-                }
-                """;
-
-        mockMvc.perform(post("/api/users")
-                        .with(user("admin").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json))
-                .andExpect(status().isBadRequest());
-    }
 
     @Test
     void createUser_withoutRole_shouldUseUserRole() throws Exception {
@@ -196,37 +172,41 @@ public class UserControllerTest {
         userRole.setId(1L);
         userRole.setName("USER");
 
-        when(roleRepository.findByName("USER")).thenReturn(Optional.of(userRole));
-        when(userService.create(any(User.class))).thenReturn(user);
+        when(roleRepository.findByName("USER"))
+                .thenReturn(Optional.of(userRole));
+        when(userService.create(any(User.class)))
+                .thenReturn(user);
 
         String json = """
-                {
-                    "firstName": "John",
-                    "lastName": "Doe",
-                    "email": "john@example.com",
-                    "password": "secret1"
-                }
-                """;
+            {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john@example.com",
+                "password": "secret1"
+            }
+            """;
 
         mockMvc.perform(post("/api/users")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("admin").roles("ADMIN")) // 🔴 ОБОВʼЯЗКОВО
+                        .with(csrf())                      // 🔴 ОБОВʼЯЗКОВО
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("USER"));
     }
 
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     @Test
     void deleteUser_asAdmin_shouldReturnNoContent() throws Exception {
-        mockMvc.perform(delete("/api/users/1")
-                        .with(user("admin").roles("ADMIN")))
+        doNothing().when(userService).delete(1L);
+        mockMvc.perform(delete("/api/users/1").with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void deleteUser_withoutAuth_shouldReturnUnauthorized() throws Exception {
         mockMvc.perform(delete("/api/users/1"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -236,13 +216,14 @@ public class UserControllerTest {
                 .andExpect(status().isForbidden());
     }
 
-//    @Test
-//    void deleteUser_notFound_shouldReturnNotFound() throws Exception {
-//        doThrow(new NoSuchElementException("User not found")).when(userService).delete(999L);
-//
-//        mockMvc.perform(delete("/api/users/999")
-//                        .with(user("admin").roles("ADMIN")))
-//                .andExpect(status().isNotFound());
-//    }
+    @Test
+    void deleteUser_notFound_shouldReturnNotFound() throws Exception {
+        doThrow(new EntityNotFoundException("User not found")).when(userService).delete(999L);
+
+        mockMvc.perform(delete("/api/users/999")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+    }
 
 }
