@@ -132,7 +132,7 @@ public class UserControllerTest {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.first_name").value("Jane"))
                 .andExpect(jsonPath("$.last_name").value("Smith"))
@@ -168,9 +168,7 @@ public class UserControllerTest {
 
     @Test
     void createUser_withoutRole_shouldUseUserRole() throws Exception {
-        Role userRole = new Role();
-        userRole.setId(1L);
-        userRole.setName("USER");
+        Role userRole = user.getRole();
 
         when(roleRepository.findByName("USER"))
                 .thenReturn(Optional.of(userRole));
@@ -187,11 +185,11 @@ public class UserControllerTest {
             """;
 
         mockMvc.perform(post("/api/users")
-                        .with(user("admin").roles("ADMIN")) // 🔴 ОБОВʼЯЗКОВО
-                        .with(csrf())                      // 🔴 ОБОВʼЯЗКОВО
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("USER"));
     }
 
