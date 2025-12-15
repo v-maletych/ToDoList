@@ -51,6 +51,7 @@ public class UserController {
 
     @PreAuthorize("permitAll()")
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public UserResponse create(@Valid @RequestBody UserRequest userRequest) {
         log.info("Request to create new user with email: {}", userRequest.getEmail());
         User user = new User();
@@ -59,14 +60,11 @@ public class UserController {
         user.setEmail(userRequest.getEmail());
         user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
 
-        String roleName = userRequest.getRole() != null ? userRequest.getRole() : "USER";
-
-        Role role = roleRepository.findByName(roleName)
+        Role role = roleRepository.findByName("USER")
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role not found"));
 
         user.setRole(role);
-        User createdUser = userService.create(user);
-        return new UserResponse(createdUser);
+        return new UserResponse(userService.create(user));
     }
 
     @PreAuthorize("hasRole('ADMIN') or #id == authentication.principal.id")
@@ -79,10 +77,6 @@ public class UserController {
         user.setEmail(userRequest.getEmail());
         user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
 
-        String roleName = userRequest.getRole() != null ? userRequest.getRole() : "USER";
-        Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role not found"));
-        user.setRole(role);
         User createdUser = userService.update(user);
         return new UserResponse(createdUser);
     }
@@ -104,11 +98,6 @@ public class UserController {
         }
         if (updateRequest.getPassword() != null) {
             user.setPassword(passwordEncoder.encode(updateRequest.getPassword()));
-        }
-        if (updateRequest.getRole() != null) {
-            Role role = roleRepository.findByName(updateRequest.getRole())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role not found"));
-            user.setRole(role);
         }
 
         User updatedUser = userService.update(user);
