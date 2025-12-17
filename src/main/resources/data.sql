@@ -28,3 +28,9 @@ INSERT INTO todo_collaborator (todo_id, collaborator_id) VALUES (4, 3);
 INSERT INTO todo_collaborator (todo_id, collaborator_id) VALUES (4, 1);
 INSERT INTO todo_collaborator (todo_id, collaborator_id) VALUES (6, 2);
 INSERT INTO todo_collaborator (todo_id, collaborator_id) VALUES (6, 1);
+
+ALTER TABLE users ALTER COLUMN id RESTART WITH 10;
+ALTER TABLE todos ALTER COLUMN id RESTART WITH 10;
+ALTER TABLE tasks ALTER COLUMN id RESTART WITH 10;
+ALTER TABLE roles ALTER COLUMN id RESTART WITH 10;
+ALTER TABLE states ALTER COLUMN id RESTART WITH 10;
